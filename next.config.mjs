@@ -12,6 +12,10 @@ const nextConfig = {
         headers: [
           // запрет встраивания сайта в чужие iframe (кликджекинг)
           { key: "X-Frame-Options", value: "DENY" },
+          // CSP: только свой origin, Supabase и тайлы карты; inline нужен для SPA (onclick) и стилей Next
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.basemaps.cartocdn.com https://nfqdbuzelohxjetdeuxn.supabase.co; font-src 'self' data:; connect-src 'self' https://nfqdbuzelohxjetdeuxn.supabase.co wss://nfqdbuzelohxjetdeuxn.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" },
+          // статика не должна отдаваться любым сайтам
+          { key: "Access-Control-Allow-Origin", value: "https://exim-super-app.vercel.app" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           {

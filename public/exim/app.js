@@ -168,6 +168,8 @@
     }
 
     // ===== Toast Notifications =====
+    // экранирование пользовательских данных перед innerHTML
+    function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
     function showToast(type, title, message) {
       const toast = document.createElement('div');
       toast.className = `toast toast-${type}`;
@@ -318,12 +320,12 @@
           <button class="rd-hero-btn" onclick="navigate('shipment-detail', event, '${hero.id}')">Отследить груз</button>
         </div>
         ${[m1, m2].filter(Boolean).map((m, mi) => `
-          <div class="rd-mini" onclick="navigate('shipment-detail', event, '${m.id}')">
+          <div class="rd-mini" onclick="navigate('shipment-detail', event, '${esc(m.id)}')">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-              <div class="mono" style="font-size:12px;color:var(--muted);font-weight:600;">${m.id}</div>
+              <div class="mono" style="font-size:12px;color:var(--muted);font-weight:600;">${esc(m.id)}</div>
               <div class="mono" style="font-size:22px;font-weight:700;color:rgba(15,23,42,0.10);line-height:1;">0${mi + 2}</div>
             </div>
-            <div style="font-size:16px;font-weight:700;line-height:1.3;margin-top:6px;letter-spacing:-0.02em;">${m.origin} → ${m.destination}</div>
+            <div style="font-size:16px;font-weight:700;line-height:1.3;margin-top:6px;letter-spacing:-0.02em;">${esc(m.origin)} → ${esc(m.destination)}</div>
             <div style="margin-top:8px;"><span class="rd-pill ${st(m).cls}">${st(m).label}</span></div>
             <div class="rd-mini-chart ${m.status === 'customs' ? 'dark' : ''}">
               <div style="position:absolute;inset:12px;display:flex;gap:3px;align-items:flex-end;">
@@ -336,11 +338,11 @@
 
       // Table
       document.getElementById('rd-table').innerHTML = list.map(s => `
-        <div class="rd-trow" style="cursor:pointer;" onclick="navigate('shipment-detail', event, '${s.id}')">
-          <span style="display:flex;align-items:center;gap:10px;"><span class="rd-avatar">${s.client.replace(/[«»"]/g,'').trim().slice(0,2).toUpperCase()}</span><span class="mono" style="font-weight:600;">${s.id}</span></span>
-          <span style="color:var(--muted);">${s.origin} → ${s.destination}</span>
+        <div class="rd-trow" style="cursor:pointer;" onclick="navigate('shipment-detail', event, '${esc(s.id)}')">
+          <span style="display:flex;align-items:center;gap:10px;"><span class="rd-avatar">${s.client.replace(/[«»"]/g,'').trim().slice(0,2).toUpperCase()}</span><span class="mono" style="font-weight:600;">${esc(s.id)}</span></span>
+          <span style="color:var(--muted);">${esc(s.origin)} → ${esc(s.destination)}</span>
           <span><span class="rd-pill ${st(s).cls}">${st(s).label}</span></span>
-          <span style="color:var(--muted);">${s.cargo}</span>
+          <span style="color:var(--muted);">${esc(s.cargo)}</span>
         </div>
       `).join('') || `<div style="padding:24px 8px;color:var(--muted);text-align:center;">Нет заявок с этим фильтром</div>`;
     }
@@ -367,11 +369,11 @@
       }
 
       container.innerHTML = list.map(ship => `
-        <div class="shipment-item" onclick="navigate('shipment-detail', event, '${ship.id}')">
+        <div class="shipment-item" onclick="navigate('shipment-detail', event, '${esc(ship.id)}')">
           <div class="shipment-header">
             <div>
-              <div class="shipment-id mono">${ship.id}</div>
-              <div class="shipment-route">${ship.origin} → ${ship.destination}</div>
+              <div class="shipment-id mono">${esc(ship.id)}</div>
+              <div class="shipment-route">${esc(ship.origin)} → ${esc(ship.destination)}</div>
             </div>
             <span class="pill pill-${ship.status === 'customs' ? 'warning' : ship.status === 'transit' ? 'info' : ship.status === 'delivered' ? 'accent' : 'accent'}">
               ${ship.statusLabel}
@@ -388,8 +390,8 @@
           </div>
           <div class="shipment-meta">
             <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> ${ship.created}</span>
-            <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg> ${ship.container}</span>
-            <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-3 6a3.5 3.5 0 0 0 6 0zM19 7l-3 6a3.5 3.5 0 0 0 6 0z"/></svg> ${ship.weight}</span>
+            <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg> ${esc(ship.container)}</span>
+            <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-3 6a3.5 3.5 0 0 0 6 0zM19 7l-3 6a3.5 3.5 0 0 0 6 0z"/></svg> ${esc(ship.weight)}</span>
             <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><line x1="12" y1="6" x2="12" y2="18"/></svg> ${fmtKZT(ship.price)}</span>
           </div>
         </div>
@@ -408,8 +410,8 @@
         <div class="card" style="border-left: 3px solid var(--accent); margin-bottom: 24px;">
           <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 20px;">
             <div>
-              <h1 style="font-size: 28px; font-weight: 700; margin-bottom: 8px; letter-spacing: -0.02em;" class="mono">${ship.id}</h1>
-              <div style="font-size: 16px; color: var(--muted);">${ship.origin} → ${ship.destination}</div>
+              <h1 style="font-size: 28px; font-weight: 700; margin-bottom: 8px; letter-spacing: -0.02em;" class="mono">${esc(ship.id)}</h1>
+              <div style="font-size: 16px; color: var(--muted);">${esc(ship.origin)} → ${esc(ship.destination)}</div>
             </div>
             <span class="pill pill-${ship.status === 'customs' ? 'warning' : ship.status === 'transit' ? 'info' : ship.status === 'delivered' ? 'accent' : 'accent'}" style="font-size: 14px; padding: 8px 16px;">
               ${ship.statusLabel}
@@ -419,23 +421,23 @@
           <div class="grid grid-3">
             <div>
               <div style="font-size: 13px; color: var(--muted); margin-bottom: 4px;">Контейнер</div>
-              <div style="font-weight: 600;">${ship.container}</div>
+              <div style="font-weight: 600;">${esc(ship.container)}</div>
             </div>
             <div>
               <div style="font-size: 13px; color: var(--muted); margin-bottom: 4px;">Груз</div>
-              <div style="font-weight: 600;">${ship.cargo}</div>
+              <div style="font-weight: 600;">${esc(ship.cargo)}</div>
             </div>
             <div>
               <div style="font-size: 13px; color: var(--muted); margin-bottom: 4px;">Вес</div>
-              <div style="font-weight: 600;">${ship.weight}</div>
+              <div style="font-weight: 600;">${esc(ship.weight)}</div>
             </div>
           </div>
 
           <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border);">
             <button class="btn btn-primary btn-sm" onclick="navigate('tracking')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Отследить на карте</button>
-            <button class="btn btn-secondary btn-sm" onclick="downloadInvoice('${ship.id}')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> Инвойс</button>
-            ${!ship.paid ? `<button class="btn btn-secondary btn-sm" onclick="payInvoice('${ship.id}')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg> Оплатить</button>` : ''}
-            <button class="btn btn-ghost btn-sm" onclick="shareShipment('${ship.id}')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Поделиться</button>
+            <button class="btn btn-secondary btn-sm" onclick="downloadInvoice('${esc(ship.id)}')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> Инвойс</button>
+            ${!ship.paid ? `<button class="btn btn-secondary btn-sm" onclick="payInvoice('${esc(ship.id)}')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg> Оплатить</button>` : ''}
+            <button class="btn btn-ghost btn-sm" onclick="shareShipment('${esc(ship.id)}')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Поделиться</button>
           </div>
         </div>
 
@@ -447,7 +449,7 @@
               ${shipmentRoute(ship).map((st, idx) => `
                 <div class="timeline-item ${idx < ship.statusIdx ? 'done' : idx === ship.statusIdx ? 'current' : ''}">
                   <div class="timeline-dot"></div>
-                  <div class="timeline-title">${st.label}</div>
+                  <div class="timeline-title">${esc(st.label)}</div>
                   <div class="timeline-subtitle">${st.addr}</div>
                 </div>
               `).join('')}
@@ -457,9 +459,9 @@
           <div class="card" style="margin-top: 24px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
               <h3 class="card-title" style="margin-bottom:0;">Документы</h3>
-              <button class="btn btn-secondary btn-sm" onclick="addShipmentDoc('${ship.id}')">+ Прикрепить</button>
+              <button class="btn btn-secondary btn-sm" onclick="addShipmentDoc('${esc(ship.id)}')">+ Прикрепить</button>
             </div>
-            <div id="ship-docs-${ship.id}" style="display: flex; flex-direction: column; gap: 8px;">
+            <div id="ship-docs-${esc(ship.id)}" style="display: flex; flex-direction: column; gap: 8px;">
               <div style="color:var(--muted);font-size:13.5px;padding:6px 2px;">Загрузка…</div>
             </div>
           </div>
@@ -488,7 +490,7 @@
                   </div>
                   <div style="margin-top: 12px; padding: 12px; background: var(--bg); border-radius: var(--radius);">
                     <div style="font-weight: 600; margin-bottom: 4px;">Статус оплаты</div>
-                    <span class="pill ${ship.paid ? 'pill-success' : 'pill-warning'}">${ship.paid ? 'Оплачено' : 'Ожидает оплаты'} · ${ship.id}</span>
+                    <span class="pill ${ship.paid ? 'pill-success' : 'pill-warning'}">${ship.paid ? 'Оплачено' : 'Ожидает оплаты'} · ${esc(ship.id)}</span>
                   </div>
                 ` : ''}
               </div>
@@ -538,8 +540,8 @@
         <div class="card" style="border-left: 3px solid var(--accent); margin-bottom: 24px;">
           <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 16px;">
             <div>
-              <h2 style="font-size: 24px; font-weight: 700; margin-bottom: 8px;">${ship.id}</h2>
-              <div style="color: var(--muted);">${ship.origin} → ${ship.destination}</div>
+              <h2 style="font-size: 24px; font-weight: 700; margin-bottom: 8px;">${esc(ship.id)}</h2>
+              <div style="color: var(--muted);">${esc(ship.origin)} → ${esc(ship.destination)}</div>
             </div>
             <span class="pill pill-info" style="font-size: 14px; padding: 8px 16px;">
               <span class="dot"></span>
@@ -579,7 +581,7 @@
             ${shipmentRoute(ship).map((st, idx) => `
               <div class="timeline-item ${idx < ship.statusIdx ? 'done' : idx === ship.statusIdx ? 'current' : ''}">
                 <div class="timeline-dot"></div>
-                <div class="timeline-title">${st.label}</div>
+                <div class="timeline-title">${esc(st.label)}</div>
                 <div class="timeline-subtitle">${st.addr}</div>
               </div>
             `).join('')}
@@ -655,7 +657,7 @@
         return `<g class="map-stop" onclick="mapPopup(${i})">
           <circle cx="${s.mx}" cy="${s.my}" r="16" fill="transparent"/>
           <circle cx="${s.mx}" cy="${s.my}" r="${r}" fill="${fill}" stroke="#fff" stroke-width="2.5"/>
-          <text x="${s.mx}" y="${s.my - 15}" text-anchor="middle" font-size="12" font-weight="700" fill="${current ? '#E11D48' : '#475569'}" style="paint-order:stroke;stroke:#fff;stroke-width:3px;">${s.city}</text>
+          <text x="${s.mx}" y="${s.my - 15}" text-anchor="middle" font-size="12" font-weight="700" fill="${current ? '#E11D48' : '#475569'}" style="paint-order:stroke;stroke:#fff;stroke-width:3px;">${esc(s.city)}</text>
         </g>`;
       }).join('');
 
@@ -728,7 +730,7 @@
       const pop = document.getElementById('track-popup');
       document.getElementById('track-popup-body').innerHTML = `
         <div style="font-size:11px;font-weight:700;color:${state.c};text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">${state.t}</div>
-        <div style="font-weight:700;font-size:15px;margin-bottom:2px;">${s.label}</div>
+        <div style="font-weight:700;font-size:15px;margin-bottom:2px;">${esc(s.label)}</div>
         <div style="font-size:13px;color:var(--muted);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> ${s.addr}</div>`;
       // position popup over the stop in stage coords
       const px = MAP.tx + s.mx * MAP.scale;
@@ -919,8 +921,8 @@
       const tbody = document.getElementById('margin-table');
       tbody.innerHTML = APP_STATE.shipments.map(s => `
         <tr>
-          <td><strong>${s.id}</strong></td>
-          <td>${s.origin} → ${s.destination}</td>
+          <td><strong>${esc(s.id)}</strong></td>
+          <td>${esc(s.origin)} → ${esc(s.destination)}</td>
           <td>${fmtKZT(s.price)}</td>
           <td>${fmtKZT(s.cost)}</td>
           <td><strong style="color: var(--success);">${fmtKZT(s.margin)}</strong></td>
@@ -1293,11 +1295,11 @@
       if (!s) return;
       const p = APP_STATE.profile || {};
       const body = `<h1>Счёт на оплату ${invoiceNo(id)}</h1>
-        <p class="muted">Дата: ${new Date().toLocaleDateString('ru-RU')} · Заявка ${s.id}</p>
+        <p class="muted">Дата: ${new Date().toLocaleDateString('ru-RU')} · Заявка ${esc(s.id)}</p>
         <p><strong>Исполнитель:</strong> ТОО «EXIM Logistics», БИН 990840001234, г. Алматы<br>
         <strong>Заказчик:</strong> ${p.company || s.client}, БИН ${p.bin || '—'}</p>
         <table><thead><tr><th>Услуга</th><th>Сумма</th></tr></thead>
-        <tbody><tr><td>Организация перевозки ${s.origin} → ${s.destination}, контейнер ${s.container}, груз: ${s.cargo} (${s.weight})</td><td>${fmtKZT(s.price)}</td></tr></tbody>
+        <tbody><tr><td>Организация перевозки ${esc(s.origin)} → ${esc(s.destination)}, контейнер ${esc(s.container)}, груз: ${esc(s.cargo)} (${esc(s.weight)})</td><td>${fmtKZT(s.price)}</td></tr></tbody>
         <tfoot><tr><td>Итого к оплате</td><td>${fmtKZT(s.price)}</td></tr></tfoot></table>
         <p class="muted">Оплата в течение 5 банковских дней с даты выставления счёта.</p>`;
       downloadFile(invoiceNo(id) + '.html', docShell(invoiceNo(id), body), 'text/html');
@@ -1404,7 +1406,7 @@
       if (!log) return;
       const msgs = APP_STATE.chats[chatKey(name)] || [];
       log.innerHTML = msgs.map(function(m) {
-        return `<div style="align-self: ${m.me ? 'flex-end' : 'flex-start'}; max-width: 80%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.4; ${m.me ? 'background: var(--accent); color: #fff; border-bottom-right-radius: 4px;' : 'background: var(--bg); border-bottom-left-radius: 4px;'}">${m.text}<div style="font-size: 11px; opacity: 0.7; margin-top: 4px;">${new Date(m.t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</div></div>`;
+        return `<div style="align-self: ${m.me ? 'flex-end' : 'flex-start'}; max-width: 80%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.4; ${m.me ? 'background: var(--accent); color: #fff; border-bottom-right-radius: 4px;' : 'background: var(--bg); border-bottom-left-radius: 4px;'}">${esc(m.text)}<div style="font-size: 11px; opacity: 0.7; margin-top: 4px;">${new Date(m.t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</div></div>`;
       }).join('');
       log.scrollTop = log.scrollHeight;
     }
@@ -1708,18 +1710,18 @@
       box.innerHTML = list.map(c => {
         const st = CNT_STATUS[c.status];
         return `
-        <div class="cnt-card" onclick="navigate('container-detail', null, '${c.id}')">
+        <div class="cnt-card" onclick="navigate('container-detail', null, '${esc(c.id)}')">
           <div class="cnt-photo" style="background:linear-gradient(135deg, ${c.tone}, #1E293B);">
             <div class="cnt-doors"></div>
-            <span class="pill ${st.cls} cnt-status">${st.label}</span>
+            <span class="pill ${st.cls} cnt-status">${esc(st.label)}</span>
           </div>
           <div class="cnt-body">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span class="mono" style="font-size:12px;color:var(--muted);">${c.id}</span>
+              <span class="mono" style="font-size:12px;color:var(--muted);">${esc(c.id)}</span>
               <span style="font-size:12px;color:var(--muted);">${c.year} г.</span>
             </div>
             <div style="font-weight:700;font-size:17px;">${c.typeLabel}</div>
-            <div style="font-size:13px;color:var(--muted);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> ${c.city} · ${c.condition}</div>
+            <div style="font-size:13px;color:var(--muted);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> ${esc(c.city)} · ${c.condition}</div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
               <span class="mono" style="font-size:20px;font-weight:700;color:var(--accent);">${fmtKZT(c.price)}</span>
               <span class="svc-arrow">→</span>
@@ -1750,11 +1752,11 @@
           <div>
             <div class="cnt-photo" style="height:320px;border-radius:20px;background:linear-gradient(135deg, ${c.tone}, #1E293B);">
               <div class="cnt-doors"></div>
-              <span class="pill ${st.cls} cnt-status" style="top:16px;left:16px;">${st.label}</span>
+              <span class="pill ${st.cls} cnt-status" style="top:16px;left:16px;">${esc(st.label)}</span>
             </div>
           </div>
           <div>
-            <span class="mono" style="font-size:13px;color:var(--muted);">${c.id}</span>
+            <span class="mono" style="font-size:13px;color:var(--muted);">${esc(c.id)}</span>
             <h1 class="rd-h1" style="font-size:30px;margin:6px 0 4px;">${c.typeLabel}</h1>
             <div class="mono" style="font-size:30px;font-weight:700;color:var(--accent);margin-bottom:20px;">${fmtKZT(c.price)}</div>
             <div class="grid grid-2" style="gap:14px;margin-bottom:24px;">
@@ -1762,8 +1764,8 @@
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               ${c.status === 'available'
-                ? `<button class="btn btn-primary btn-lg" onclick="buyContainer('${c.id}')">Купить · оставить заявку</button>`
-                : `<button class="btn btn-secondary btn-lg" disabled aria-disabled="true">${st.label}</button>`}
+                ? `<button class="btn btn-primary btn-lg" onclick="buyContainer('${esc(c.id)}')">Купить · оставить заявку</button>`
+                : `<button class="btn btn-secondary btn-lg" disabled aria-disabled="true">${esc(st.label)}</button>`}
               <button class="btn btn-secondary btn-lg" onclick="callManager('Отдел контейнеров')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.34 1.78.66 2.62a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.46-1.23a2 2 0 0 1 2.11-.45c.84.32 1.72.54 2.62.66A2 2 0 0 1 22 16.92z"/></svg> Связаться</button>
             </div>
           </div>
@@ -1776,7 +1778,7 @@
       const rq = {
         id: 'RQ-' + Math.floor(8000 + Math.random() * 2000),
         type: 'Контейнер',
-        title: `Покупка ${c.id} (${c.typeLabel}, ${c.city})`,
+        title: `Покупка ${esc(c.id)} (${c.typeLabel}, ${esc(c.city)})`,
         client: profileClient(), phone: profilePhone(),
         created: new Date().toLocaleDateString('ru-RU'), status: 'new',
         detail: `Цена ${fmtKZT(c.price)} · состояние ${c.condition.toLowerCase()}`
@@ -1860,7 +1862,7 @@
             <div class="mono" style="font-size:13px;color:var(--muted);">${r.phone}</div>
             <div style="font-size:12px;color:var(--muted);">${r.created}</div>
           </div>
-          <div><span class="pill ${st.cls}">${st.label}</span></div>
+          <div><span class="pill ${st.cls}">${esc(st.label)}</span></div>
           <div style="display:flex;flex-direction:column;gap:6px;min-width:150px;">
             ${r.status === 'new' ? `<button class="btn btn-primary btn-sm" onclick="acceptRequest('${r.id}')">Принять в работу</button>` : ''}
             ${r.status === 'progress' ? `<button class="btn btn-primary btn-sm" onclick="closeRequest('${r.id}')">Закрыть заявку</button>` : ''}

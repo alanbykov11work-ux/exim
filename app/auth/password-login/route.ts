@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 
 // ВРЕМЕННО ОТКЛЮЧЕНО по решению владельца: блокировки не применяются,
 // счётчик попыток не ведётся. Вернуть: ENFORCE_LOCK = true.
-const ENFORCE_LOCK = false;
+const ENFORCE_LOCK = true;
 const MAX_FAILS = 5;
 const WINDOW_SEC = 30 * 60;
 const LOCK_SEC = 30 * 60;

@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   const supabase = await createClient();
 
   // ВРЕМЕННО ОТКЛЮЧЕНО: лимит регистраций не применяется
-  const ENFORCE_REG_LIMIT = false;
+  const ENFORCE_REG_LIMIT = true;
   const { data: hit } = ENFORCE_REG_LIMIT
     ? await supabase.rpc("rate_fail", {
         p_key: `reg:${ip}`, p_max: MAX_REG + 1, p_window_sec: WINDOW_SEC, p_lock_sec: LOCK_SEC,

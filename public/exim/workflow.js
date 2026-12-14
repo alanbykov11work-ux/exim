@@ -85,7 +85,7 @@
     // Серверная RLS уже вернула только разрешённый scope.
     next.orders = must(ordersRes, 'заявки');
     next.transports = must(transRes, 'перевозки');
-    if (isMgr()) next.companies = must(await s.from('client_companies').select('id, name').order('name'), 'клиентские компании');
+    if (isMgr() || isLog()) next.companies = must(await s.from('client_companies').select('id, name').order('name'), 'клиентские компании');
     next.fin = {};
     if (isMgr() || isLog()) {
       const ids = next.orders.map(o => o.id);
@@ -116,6 +116,8 @@
     return '<div role="alert" style="padding:40px;color:var(--muted);">Не удалось загрузить данные</div>';
   }
   const logists = () => CACHE.profiles.filter(p => (p.ws_roles || []).includes('logistician'));
+  const companyName = id => { const c = (CACHE.companies || []).find(x => x.id === id); return c ? c.name : ''; };
+  const clientLabel = o => { const c = companyName(o.client_company_id); const p = CACHE.profiles.find(x => x.id === o.client_id); const n = p ? (p.full_name || p.email || '') : ''; return c && n && c !== n ? c + ' · ' + n : (c || n || '—'); };
   const profName = id => { const p = CACHE.profiles.find(x => x.id === id); return p ? (p.full_name || p.email) : '—'; };
 
   async function hist(orderId, action, snapshot) {
@@ -190,6 +192,7 @@
       const od = overdue(o);
       return `<tr style="cursor:pointer;" onclick="WF.open('${o.id}')">
         <td class="mono">${esc(o.ref)}</td>
+        ${(isMgr() || isLog()) ? `<td>${esc(clientLabel(o))}</td>` : ''}
         <td>${esc(o.origin)} → ${esc(o.destination)}</td>
         <td>${esc(o.cargo || '—')}</td>
         <td><span class="pill ${st.c}">${st.l}</span>${od ? ' <span class="pill" style="background:rgba(225,29,72,.12);color:var(--accent);">Просрочка расчёта</span>' : ''}</td>
@@ -199,7 +202,7 @@
     }).join('');
     return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">${viewBtns}${isLog() ? '' : newBtn}</div>
       <div class="card"><table class="table">
-      <thead><tr><th>№</th><th>Маршрут</th><th>Груз</th><th>Статус</th><th>Цена</th><th>Создана</th></tr></thead>
+      <thead><tr><th>№</th>${(isMgr() || isLog()) ? '<th>Клиент</th>' : ''}<th>Маршрут</th><th>Груз</th><th>Статус</th><th>Цена</th><th>Создана</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
   }
 
@@ -222,12 +225,13 @@
     const st = stageView(o);
     const od = overdue(o);
     let body = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
         <div><span class="mono" style="font-size:13px;color:var(--muted);">${esc(o.ref)}</span>
         <div style="font-size:19px;font-weight:700;">${esc(o.origin)} → ${esc(o.destination)}</div></div>
         <span class="pill ${st.c}">${st.l}</span>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;font-size:14px;margin-bottom:16px;">
+        ${(isMgr() || isLog()) ? `<div style="grid-column:1 / -1;"><span style="color:var(--muted);">Клиент:</span> <b>${esc(clientLabel(o))}</b></div>` : ''}
         <div><span style="color:var(--muted);">Груз:</span> ${esc(o.cargo || '—')}</div>
         <div><span style="color:var(--muted);">Вес:</span> ${esc(o.weight || '—')}</div>
         <div><span style="color:var(--muted);">Транспорт:</span> ${esc(o.transport || '—')}</div>
@@ -250,7 +254,9 @@
         body += `<div id="wf-offer" data-order="${o.id}" data-days="${esc(o.calc_days || '')}">Загрузка…</div>`;
         setTimeout(() => loadOffer(o.id), 50);
       } else if (o.status === 'approved' || o.status === 'contract_signed' || o.status === 'converted') {
-        body += `<div style="font-size:14.5px;">Вы согласовали предложение <b>${fmtT(o.total_price)}</b>. ${o.status === 'converted' ? 'Перевозка создана — следите за ней во вкладке «Перевозки».' : 'Менеджер готовит договор и перевозку.'}</div>`;
+        const trOf = (CACHE.transports || []).find(t => t.order_id === o.id);
+        body += `<div style="font-size:14.5px;">Вы согласовали предложение <b>${fmtT(o.total_price)}</b>. ${o.status === 'converted' ? 'Перевозка создана — следите за ней во вкладке «Перевозки».' : 'Менеджер готовит договор и перевозку.'}</div>
+          ${trOf ? `<button class="btn btn-primary" style="width:100%;margin-top:12px;" onclick="WF.openTrans('${trOf.id}')">Открыть перевозку ${esc(trOf.ref)} →</button>` : ''}`;
       } else if (o.status === 'rejected') {
         body += `<div style="font-size:14.5px;color:var(--muted);">Предложение отклонено. Менеджер свяжется с вами для уточнения условий.</div>`;
       } else {
@@ -420,7 +426,7 @@
   function rqInput([k, l, t], val) {
     const v = val == null ? '' : (k === 'stackable' ? (val === true ? 'да' : val === false ? 'нет' : val) : val);
     if (t.startsWith('select:')) return `<div class="form-group"><label class="form-label" for="rq-${k}">${l}</label><select class="form-input" id="rq-${k}" onchange="WF.rqKeep()">${t.slice(7).split('|').map(o => `<option value="${o}" ${o === String(v) ? 'selected' : ''}>${o || '—'}</option>`).join('')}</select></div>`;
-    return `<div class="form-group"><label class="form-label" for="rq-${k}">${l}</label><input class="form-input" id="rq-${k}" type="${t}" value="${esc(v)}" oninput="WF.rqKeep()" ${t === 'number' ? 'min="0" step="any"' : ''}></div>`;
+    return `<div class="form-group"><label class="form-label" for="rq-${k}">${l}</label><input class="form-input" id="rq-${k}" type="${t}"${l.includes('*') ? ' required aria-required="true"' : ''} value="${esc(v)}" oninput="WF.rqKeep()" ${t === 'number' ? 'min="0" step="any"' : ''}></div>`;
   }
   function rqCollect() {
     const out = {};
@@ -437,7 +443,12 @@
     openModal(existing ? 'Черновик ' + existing.ref : 'Новый запрос на расчёт', `
       <div id="rq-form" data-key="${esc(key)}">
         ${isMgr() && !existing ? `<div class="form-group"><label class="form-label" for="wf-company">Клиентская компания *</label><select class="form-input" id="wf-company" onchange="WF.rqKeep()">${companies}</select></div>` : ''}
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px;">${RQ_FORM.map(f => rqInput(f, data[f[0]])).join('')}</div>
+        <div style="color:var(--muted);font-size:13px;margin:-4px 0 12px;">Поля со звёздочкой обязательны. Чем полнее данные, тем быстрее расчёт.</div>
+        ${[['Контакт', ['contact_name', 'contact_phone']], ['Маршрут и сроки', ['origin', 'destination', 'ready_date', 'transport', 'incoterms']],
+           ['Груз', ['cargo', 'hs_code', 'places', 'weight_kg', 'volume_m3', 'dimensions', 'packaging', 'stackable', 'loading_method']],
+           ['Дополнительно', ['consignee', 'comment']]].map(([title, keys]) =>
+          `<div style="font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:6px 0 10px;">${title}</div>
+           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px;">${RQ_FORM.filter(f => keys.includes(f[0])).map(f => rqInput(f, data[f[0]])).join('')}</div>`).join('')}
         ${existing ? `<div id="wf-files" data-order="${existing.id}" data-ws="${U().workspaceId}" data-add="1"></div>` : '<div style="color:var(--muted);font-size:12.5px;margin-bottom:8px;">Фото и документы можно добавить после сохранения черновика.</div>'}
         <div id="rq-errors" role="alert" style="color:var(--accent);font-size:13.5px;margin:4px 0 10px;"></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
@@ -672,7 +683,7 @@
     const refParts = /^(\d{2})-(\d{2})-(\d{2})-(\d+)$/.exec(t.ref);
     const refHint = refParts ? 'Менеджер №' + refParts[1] + ' · Логист №' + refParts[2] + ' · ' + (DIRN[refParts[3]] || 'напр. ' + refParts[3]) + ' · порядковый ' + refParts[4] : '';
     let body = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
         <div><span class="mono" style="font-size:13px;color:var(--muted);" title="${esc(refHint)}">${esc(t.ref)}${refHint ? ' ⓘ' : ''}</span>
         <div style="font-size:19px;font-weight:700;">${esc(t.origin)} → ${esc(t.destination)}</div></div>
         <span class="pill pill-info">${st.l}</span></div>
@@ -698,12 +709,12 @@
     }
 
     // Рейсы
-    body += `<div style="font-weight:600;margin:8px 0 8px;">Рейсы / машины ${staff ? `<a href="#" style="font-size:13px;font-weight:500;color:var(--accent);" onclick="WF.addTrip('${t.id}');return false;">+ добавить</a>` : ''}</div>`;
+    body += `<div style="font-weight:600;margin:8px 0 8px;">Рейсы / машины ${staff ? `<button type="button" class="btn btn-secondary btn-sm" style="margin-left:8px;" onclick="WF.addTrip('${t.id}')">+ добавить рейс</button>` : ''}</div>`;
     body += (trips || []).length ? (trips || []).map((tr, idx) =>
       `<div style="display:flex;justify-content:space-between;padding:8px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:6px;font-size:14px;">
         <span>${tr.sequence ? '№' + tr.sequence + ' · ' : ''}${esc(tr.name || 'Рейс ' + (idx + 1))}${tr.trip_stage ? ' · ' + (TRIP_L[tr.trip_stage] || tr.trip_stage) : ''}${tr.route ? ' · ' + esc(tr.route) : ''}${tr.mode ? ' · ' + (MODE_L[tr.mode] || tr.mode) : ''}${staff && tr.vehicle_no ? ' · ' + esc(tr.vehicle_no) : ''}${staff && tr.driver ? ' · ' + esc(tr.driver) : ''}${tr.planned_arrival ? ' · прибытие ' + esc(tr.planned_arrival) : ''}</span>
-        <span>${staff && tr.assignee_id === U().id && TRIP_NEXT[tr.trip_stage] ? `<a href="#" style="color:var(--accent);font-size:13px;" onclick="WF.advanceTrip('${t.id}','${tr.id}','${TRIP_NEXT[tr.trip_stage]}');return false;">→ ${TRIP_L[TRIP_NEXT[tr.trip_stage]]}</a> · ` : ''}
-        ${staff ? `<a href="#" style="color:var(--accent);font-size:13px;" onclick="WF.addEvent('${t.id}','${tr.id}');return false;">+ событие</a>` : ''}</span>
+        <span>${staff && tr.assignee_id === U().id && TRIP_NEXT[tr.trip_stage] ? `<button type="button" class="btn btn-primary btn-sm" style="margin-right:6px;" onclick="WF.advanceTrip('${t.id}','${tr.id}','${TRIP_NEXT[tr.trip_stage]}')">→ ${TRIP_L[TRIP_NEXT[tr.trip_stage]]}</button>` : ''}
+        ${staff ? `<button type="button" class="btn btn-secondary btn-sm" onclick="WF.addEvent('${t.id}','${tr.id}')">+ событие</button>` : ''}</span>
       </div>`).join('') : `<div style="color:var(--muted);font-size:13.5px;margin-bottom:6px;">Рейсы ещё не добавлены</div>`;
 
     // Внутренние события (персонал)
@@ -717,7 +728,7 @@
             <span style="font-size:12px;color:var(--muted);">${ev.processed ? 'опубликовано' : 'не опубликовано'}</span>
             <span>
               <a href="#" style="font-size:12.5px;color:var(--muted);" onclick="WF.eventForm('${t.id}','${ev.trip_id || ''}',${ev.id});return false;">Исправить</a>
-              ${isMgr() ? ` · <a href="#" style="font-size:12.5px;color:var(--accent);" onclick="WF.publish('${t.id}',${ev.id});return false;">${ev.processed ? 'Обновить публикацию' : 'Опубликовать клиенту →'}</a>` : ''}
+              ${isMgr() ? ` · <button type="button" class="btn ${ev.processed ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="WF.publish('${t.id}',${ev.id})">${ev.processed ? 'Обновить публикацию' : 'Опубликовать клиенту →'}</button>` : ''}
             </span>
           </div></div>`).join('') : `<div style="color:var(--muted);font-size:13.5px;">Событий нет</div>`;
     }
@@ -1174,6 +1185,7 @@
     calcSum, addExpRow,
     setRole, setCode, dash: renderWFDash,
     getData: async () => { await loadAll(); return CACHE; },
+    stageLabel: (o) => stageView(o).l,
     teamHtml: () => viewTeam(),
     effRole, dbRole,
     open: openOrder, newOrder: () => newOrder(), createOrder: () => saveDraft(true), assign, submitCalc, sendOffer, decide, addRate, withdrawRate, saveDraft, rqKeep, returnClar, answerClar, askOffer, uploadFiles, openFile, selectRate, saveTrip, eventForm, saveEvent, doPublish, hideUpdate, doHide, advanceShipment, advanceTrip, doAdvanceTrip, logistAccept, logistNeedData, closeNoRate, editRequest, saveRequest,

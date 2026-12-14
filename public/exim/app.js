@@ -162,9 +162,10 @@
     }
 
     function logout() {
-      if (confirm('Вы уверены, что хотите выйти?')) {
-        if (window.__EXIM_LOGOUT) window.__EXIM_LOGOUT();
-      }
+      openModal('Выход', `<div style="font-size:14.5px;margin-bottom:16px;">Выйти из аккаунта?</div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+          <button class="btn btn-secondary" onclick="closeModal()">Остаться</button>
+          <button class="btn btn-primary" onclick="closeModal(); if (window.__EXIM_LOGOUT) window.__EXIM_LOGOUT();">Выйти</button></div>`);
     }
 
     // ===== Toast Notifications =====
@@ -1448,20 +1449,42 @@
 
     function reportSearch(result) {
       if (result.status === 'too-short') {
-        showToast('warning', 'Введите номер', 'Номер заявки (ZK-…) или номер перевозки (например, 01-02-10-0007)');
+        showToast('warning', 'Введите запрос', 'Номер, клиент, маршрут или груз — минимум 2 символа');
       } else if (result.status === 'error') {
         showToast('danger', 'Поиск недоступен', 'Не удалось выполнить поиск. Повторите попытку');
       } else if (result.status === 'not-found') {
-        showToast('warning', 'Не найдено', 'Объект с номером ' + result.query + ' не найден или недоступен');
+        showToast('warning', 'Не найдено', '«' + result.query + '» — ничего не найдено или недоступно');
       }
     }
 
+    // поиск по клиенту / маршруту / грузу среди доступных роли заявок и перевозок (данные уже отфильтрованы сервером)
+    async function findByText(raw) {
+      const q = String(raw || '').trim().toLowerCase();
+      if (q.length < 2 || !window.WF || !window.WF.getData) return [];
+      let d; try { d = await window.WF.getData(); } catch (e) { return []; }
+      const comp = id => ((d.companies || []).find(c => c.id === id) || {}).name || '';
+      const prof = id => { const p = (d.profiles || []).find(x => x.id === id); return p ? (p.full_name || '') + ' ' + (p.email || '') : ''; };
+      const hit = v => String(v || '').toLowerCase().includes(q);
+      const orders = (d.orders || []).filter(o => o.status !== 'draft' && [o.ref, o.origin, o.destination, o.cargo, comp(o.client_company_id), prof(o.client_id)].some(hit))
+        .map(o => ({ kind: 'order', id: o.id, ref: o.ref, title: `${o.origin || ''} → ${o.destination || ''}`, sub: [comp(o.client_company_id), o.cargo].filter(Boolean).join(' · ') }));
+      const trs = (d.transports || []).filter(t => [t.ref, t.origin, t.destination, comp(t.client_company_id)].some(hit))
+        .map(t => ({ kind: 'transport', id: t.id, ref: t.ref, title: `${t.origin || ''} → ${t.destination || ''}`, sub: comp(t.client_company_id) }));
+      return orders.concat(trs).slice(0, 20);
+    }
     async function headerSearch() {
       const input = document.getElementById('hdr-search-input');
-      const result = await findByNumber(input.value);
-      if (result.status !== 'found') { reportSearch(result); return; }
+      const q = input.value;
+      const result = await findByNumber(q);
+      if (result.status === 'found') { input.value = ''; await openFound(result.item); return; }
+      const list = await findByText(q);
+      if (!list.length) { reportSearch(result.status === 'too-short' ? { status: 'too-short' } : { status: 'not-found', query: String(q).trim() }); return; }
+      if (list.length === 1) { input.value = ''; await openFound(list[0]); return; }
+      const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      window.__SEARCH_HITS = list;
+      openModal('Результаты поиска', list.map((it, i) => `<div class="inbox-row" role="link" tabindex="0" style="cursor:pointer;" onclick="closeModal(); openFound(window.__SEARCH_HITS[${i}])">
+          <div></div><div><span class="mono" style="font-size:12px;color:var(--muted);">${esc(it.ref)}</span><div style="font-weight:600;margin-top:4px;">${esc(it.title)}</div><div style="font-size:13px;color:var(--muted);">${esc(it.sub)}</div></div>
+          <div><span class="pill pill-info">${it.kind === 'order' ? 'Заявка' : 'Перевозка'}</span></div></div>`).join(''));
       input.value = '';
-      await openFound(result.item);
     }
 
     async function trackSearch() {

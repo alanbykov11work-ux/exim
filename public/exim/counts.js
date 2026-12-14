@@ -58,6 +58,8 @@
     rejected: 'Отклонена', archived: 'Архив' };
   var UNSET = 'Метрика не утверждена в Product OS';
 
+  function clientOf(o, d) { var c = ((d && d.companies) || []).find(function (x) { return x.id === o.client_company_id; }); var p = ((d && d.profiles) || []).find(function (x) { return x.id === o.client_id; }); var n = p ? (p.full_name || p.email || '') : ''; return c && n && c.name !== n ? c.name + ' · ' + n : (c ? c.name : n); }
+  function fmtDate(s) { return s ? new Date(s).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''; }
   async function paintInbox() {
     var box = document.getElementById('inbox-list');
     if (!box || !window.__SUPA) return;
@@ -92,8 +94,9 @@
         '<div class="inbox-new-dot" style="' + (o.status === 'new' ? '' : 'visibility:hidden;') + '"></div>' +
         '<div><span class="mono" style="font-size:12px;color:var(--muted);">' + esc(o.ref) + '</span>' +
         '<div style="font-weight:600;margin-top:4px;">' + esc(o.origin) + ' → ' + esc(o.destination) + '</div>' +
-        '<div style="font-size:13px;color:var(--muted);">' + esc(o.cargo || '') + '</div></div>' +
-        '<div><span class="pill pill-info">' + esc(LABEL[o.status] || o.status) + '</span></div></div>';
+        '<div style="font-size:13px;color:var(--muted);">' + esc(clientOf(o, d)) + (o.cargo ? ' · ' + esc(o.cargo) : '') + '</div></div>' +
+        '<div style="text-align:right;"><span class="pill pill-info">' + esc(window.WF && window.WF.stageLabel ? window.WF.stageLabel(o) : (LABEL[o.status] || o.status)) + '</span>' +
+        '<div style="font-size:12px;color:var(--muted);margin-top:6px;">' + esc(fmtDate(o.created_at)) + '</div></div></div>';
     }).join('');
   }
 

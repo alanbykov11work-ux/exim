@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 
 // ВРЕМЕННО ОТКЛЮЧЕНО по решению владельца: блокировки не применяются,
 // счётчик попыток не ведётся. Вернуть: ENFORCE_LOCK = true.
-const ENFORCE_LOCK = false;
+const ENFORCE_LOCK = true;
 const MAX_FAILS = 5;
 const WINDOW_SEC = 30 * 60;
 const LOCK_SEC = 30 * 60;
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
 
   const ip = clientIp(req);
   const key = `login:${email}:${ip}`;
-  const supabase = createClient();
+  const supabase = await createClient();
 
   // 1) проверка блокировки ДО попытки входа
   const { data: status } = ENFORCE_LOCK
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
         { status: 429 }
       );
     }
-    const left = fail?.left ?? null;
+    const left = fail?.left ?? (typeof fail?.fails === "number" ? Math.max(0, MAX_FAILS - fail.fails) : null);
     const isCreds = /invalid login/i.test(error.message);
     const isUnconfirmed = /not confirmed/i.test(error.message);
     return NextResponse.json(

@@ -3180,3 +3180,9 @@ body[data-theme="dark"] .ch-attach-btn { border-color: rgba(255,255,255,0.14); c
   #modal .modal-body { padding: 16px; flex: 1; }
   #modal .modal-footer { position: sticky; bottom: 0; background: inherit; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* удобные зоны нажатия: стрелки календаря и ссылки «Все →» не меньше 40px */
+@media (max-width: 900px) {
+  .btn, .btn-sm { min-height: 44px; }
+  .form-input, select.form-input { min-height: 44px; font-size: 16px; } /* 16px — iOS не увеличивает страницу при фокусе */
+}

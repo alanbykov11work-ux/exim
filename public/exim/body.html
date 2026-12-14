@@ -122,7 +122,7 @@
                   <span class="eyebrow" style="margin-bottom: 6px;">Активные заявки</span>
                   <h2 style="font-size: 20px; font-weight: 700; letter-spacing: -0.02em;">Мои перевозки</h2>
                 </div>
-                <button class="btn btn-ghost btn-sm" onclick="navigate('shipments')">Все →</button>
+                <button class="btn btn-ghost btn-sm" style="min-height:40px;" onclick="navigate('shipments')">Все →</button>
               </div>
               <div class="rd-trow head">
                 <span>Клиент</span><span>Маршрут</span><span>Статус</span><span>Груз</span>
@@ -142,8 +142,8 @@
               <div style="display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-weight: 600;" id="rd-month"></span>
                 <div style="display: flex; gap: 6px;">
-                  <button class="icon-btn" style="width: 30px; height: 30px;" onclick="rdWeek(-1)">‹</button>
-                  <button class="icon-btn" style="width: 30px; height: 30px; background: #0F172A; color: #fff; border-color: #0F172A;" onclick="rdWeek(1)">›</button>
+                  <button class="icon-btn" style="width: 40px; height: 40px;" aria-label="Предыдущая неделя" onclick="rdWeek(-1)">‹</button>
+                  <button class="icon-btn" aria-label="Следующая неделя" style="width: 40px; height: 40px; background: #0F172A; color: #fff; border-color: #0F172A;" onclick="rdWeek(1)">›</button>
                 </div>
               </div>
               <div class="rd-week" id="rd-week"></div>

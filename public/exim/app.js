@@ -77,7 +77,9 @@
 
     // ===== Navigation =====
     function navigate(page, event, id = null) {
-      if (event) {
+      // navigate('page', 'id') — второй аргумент может быть идентификатором, а не событием
+      if (event != null && typeof event !== 'object') { if (id == null) id = event; event = null; }
+      if (event && typeof event.preventDefault === 'function') {
         event.preventDefault();
         event.stopPropagation();
       }
@@ -208,6 +210,24 @@
     function closeModal() {
       document.getElementById('modal').classList.remove('active');
     }
+    // клик по затемнённому фону закрывает окно, если в нём ничего не вводили (иначе — только крестик/Escape/«Закрыть»)
+    (function () {
+      const ov = document.getElementById('modal');
+      if (!ov || ov.__bgClose) return; ov.__bgClose = true;
+      let dirty = false;
+      ov.addEventListener('input', () => { dirty = true; });
+      new MutationObserver(() => { if (ov.classList.contains('active')) dirty = false; }).observe(ov, { attributes: true, attributeFilter: ['class'] });
+      ov.addEventListener('mousedown', (e) => { ov.__downOnBg = e.target === ov; });
+      ov.addEventListener('click', (e) => { if (e.target === ov && ov.__downOnBg && !dirty) closeModal(); });
+      // Escape закрывает окно; если что-то введено — по второму нажатию (защита от случайной потери данных)
+      let escAt = 0;
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || !ov.classList.contains('active')) return;
+        if (!dirty || Date.now() - escAt < 2500) { closeModal(); escAt = 0; return; }
+        escAt = Date.now();
+        if (typeof showToast === 'function') showToast('warning', 'Есть несохранённые данные', 'Нажмите Esc ещё раз, чтобы закрыть');
+      });
+    })();
 
     // ===== Render Functions =====
     const RD_STATUS = {
@@ -567,7 +587,7 @@
             </div>
             <div style="text-align: center;">
               <div style="font-size: 13px; color: var(--muted); margin-bottom: 4px;">Текущий статус</div>
-              <div style="font-size: 16px; font-weight: 600;">${shipmentRoute(ship)[ship.statusIdx].label}</div>
+              <div style="font-size: 16px; font-weight: 600;">${esc((shipmentRoute(ship)[ship.statusIdx] || shipmentRoute(ship)[0] || { label: '—' }).label)}</div>
             </div>
             <div style="text-align: center;">
               <div style="font-size: 13px; color: var(--muted); margin-bottom: 4px;">До прибытия</div>
@@ -608,7 +628,7 @@
         ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
         : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
         { maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(map);
-      const cur = ship.statusIdx;
+      const cur = Math.max(0, Math.min(Number(ship.statusIdx) || 0, (shipmentRoute(ship).length || 1) - 1));
       const pts = ROUTE.map(function(s) { return [s.lat, s.lng]; });
       L.polyline(pts, { color: '#94A3B8', weight: 3, dashArray: '4 10', opacity: 0.8 }).addTo(map);
       L.polyline(pts.slice(0, cur + 1), { color: '#E11D48', weight: 4 }).addTo(map);
@@ -641,7 +661,7 @@
       if (!stage || !world) return;
 
       const stops = shipmentRoute(ship);
-      const cur = ship.statusIdx;
+      const cur = Math.max(0, Math.min(Number(ship.statusIdx) || 0, (shipmentRoute(ship).length || 1) - 1));
 
       // Build a smooth route polyline through all stops
       const pts = stops.map(s => [s.mx, s.my]);

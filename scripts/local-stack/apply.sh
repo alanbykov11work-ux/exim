@@ -21,7 +21,7 @@ FILES+=(
   supabase/foundation_wave_3f_attachments.sql supabase/foundation_wave_4a_agreement_shipment.sql
   supabase/foundation_wave_4b_trips_tracking.sql supabase/foundation_wave_4c_shipment_workflow.sql
   supabase/foundation_wave_5a_workflow.sql supabase/foundation_wave_5b_audit_documents.sql
-  supabase/foundation_wave_7_auto_client_membership.sql
+  supabase/foundation_wave_7_auto_client_membership.sql supabase/foundation_wave_8_directory_roles.sql
 )
 "${PSQL[@]}" -c "create table if not exists public.schema_migrations (filename text primary key, sha256 text not null, applied_at timestamptz not null default now()); revoke all on public.schema_migrations from public;"
 UNTIL="${EXIM_APPLY_UNTIL:-}"

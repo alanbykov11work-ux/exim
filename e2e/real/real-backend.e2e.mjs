@@ -154,10 +154,11 @@ check('client card has no driver, vehicle, carrier or internal text', !/Пётр
 
 // 10. server outage → error state with Retry, then recovery
 FAIL = true; p = await open('clientA1', '#/inbox');
+await p.waitForFunction(() => !document.querySelector('#inbox-list .exim-state-loading'), null, { timeout: 15000 }).catch(() => {});
 const errState = await p.locator('#inbox-list .exim-state-error').count();
 FAIL = false;
 await p.locator('#inbox-list button:has-text("Повторить")').click().catch(() => {}); await p.waitForTimeout(1200);
-check('outage shows error with Retry; Retry recovers', errState === 1 && (await p.locator('#inbox-list .inbox-row').count()) === 1);
+check('outage shows error with Retry; Retry recovers', errState === 1 && (await p.locator('#inbox-list .inbox-row').count()) === 1, 'errState='+errState+' rows='+(await p.locator('#inbox-list .inbox-row').count()));
 check('no uncaught page errors', !errors.length, errors.join(' ; '));
 
 await browser.close(); srv.close();

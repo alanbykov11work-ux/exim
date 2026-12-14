@@ -93,6 +93,12 @@
       fin.forEach(f => { next.fin[f.order_id] = f; });
     }
     next.profiles = must(await s.from('profiles').select('id, full_name, email, role, company, staff_code'), 'профили');
+    // роли внутри workspace (логист назначается только по роли 'logistician' в membership)
+    try {
+      const dir = (await s.rpc('workspace_directory', { p_workspace_id: U().workspaceId })).data || [];
+      const byId = {}; dir.forEach(d => { byId[d.id] = d.roles || [d.role]; });
+      next.profiles.forEach(p => { p.ws_roles = byId[p.id] || []; });
+    } catch (e) { next.profiles.forEach(p => { p.ws_roles = []; }); }
     // этап и клиентское название этапа из версии workflow, закреплённой за объектом
     const stageOf = async (type, list) => {
       if (!list.length) return;
@@ -109,7 +115,7 @@
     if (st) return st.html(st.classify(err), err && err.code === '42501' ? null : 'Не удалось загрузить данные', retry);
     return '<div role="alert" style="padding:40px;color:var(--muted);">Не удалось загрузить данные</div>';
   }
-  const logists = () => CACHE.profiles.filter(p => ['logist','manager','admin'].includes(p.role));
+  const logists = () => CACHE.profiles.filter(p => (p.ws_roles || []).includes('logistician'));
   const profName = id => { const p = CACHE.profiles.find(x => x.id === id); return p ? (p.full_name || p.email) : '—'; };
 
   async function hist(orderId, action, snapshot) {
@@ -255,7 +261,9 @@
     }
 
     // ---- вид для ЛОГИСТА ----
-    if (isLog()) {
+    // назначенный логист видит свои действия, даже если у него есть и роль менеджера
+    const logOwnsStage = o.logist_id === U().id && ['sent_to_logistician', 'rate_search'].includes(o.stage);
+    if (isLog() || logOwnsStage) {
       if (o.stage === 'sent_to_logistician') {
         body += `<div style="font-weight:600;margin:6px 0 10px;">Заявка передана вам на расчёт</div>
           <button class="btn btn-primary btn-lg" style="width:100%;margin-bottom:12px;" onclick="WF.logistAccept('${o.id}')">Данных достаточно — начать поиск ставок</button>
@@ -315,7 +323,7 @@
       const opts = logists().map(p => `<option value="${p.id}">${esc(p.full_name || p.email)} (${p.role})</option>`).join('');
       body += `<div style="font-weight:600;margin:6px 0 10px;">Назначить логиста</div>
         <div class="form-group"><label class="form-label">Логист</label>
-          <select class="form-input" id="wf-logist">${opts || '<option value="">Нет логистов — назначьте роль в профилях</option>'}</select></div>
+          <select class="form-input" id="wf-logist">${opts || '<option value="">Нет логистов — назначьте роль «Логист» в разделе Команда</option>'}</select></div>
         <div class="form-group"><label class="form-label">Дедлайн расчёта</label>
           <input class="form-input" id="wf-deadline" type="datetime-local"></div>
         <button class="btn btn-primary btn-lg" style="width:100%;" onclick="WF.assign('${o.id}')">Назначить и отправить на расчёт</button>
@@ -678,7 +686,7 @@
       body += `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">` + STAGES.map((k, j) =>
         `<span class="pill ${j < i ? '' : j === i ? 'pill-accent' : ''}" style="${j > i ? 'opacity:.45;' : ''}">${STAGE_L[k]}</span>`).join('') + `</div>`;
       const next = STAGES[i + 1];
-      if (next && isLog() && (t.logist_id === U().id)) {
+      if (next && (isLog() || isMgr()) && (t.logist_id === U().id)) {
         const nowLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
         body += `<div class="form-group"><label class="form-label" for="st-note">Комментарий к шагу${['factory_contact', 'pickup_waiting'].includes(next) ? ' (обязательно)' : ''}</label><input class="form-input" id="st-note"></div>
           ${['loading', 'in_transit'].includes(next) ? grid(fld('st-at', 'Дата и время', 'datetime-local', nowLocal) + fld('st-loc', 'Место')) : ''}
@@ -952,6 +960,12 @@
   async function setRole(uid, role, isSelf) {
     const { error } = await S().rpc('admin_set_role', { p_user: uid, p_role: role });
     if (error) { showToast('danger', 'Ошибка', error.message); renderWF(); return; }
+    // роль внутри workspace: сервер назначает логиста/менеджера только по membership
+    const wsRole = { manager: 'manager', logist: 'logistician', admin: 'tenant_admin' }[role];
+    if (wsRole && U().workspaceId) {
+      const { error: e2 } = await S().rpc('tenant_admin_upsert_membership', { p_workspace_id: U().workspaceId, p_user_id: uid, p_role: wsRole, p_reason: 'роль изменена в разделе Команда' });
+      if (e2) { showToast('warning', 'Роль в workspace не обновлена', e2.message); }
+    }
     showToast('success', 'Роль изменена', ROLE_L[role]);
     if (isSelf) setTimeout(() => window.location.reload(), 800);
     else renderWF();

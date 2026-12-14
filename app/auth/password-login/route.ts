@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
         { status: 429 }
       );
     }
-    const left = fail?.left ?? null;
+    const left = fail?.left ?? (typeof fail?.fails === "number" ? Math.max(0, MAX_FAILS - fail.fails) : null);
     const isCreds = /invalid login/i.test(error.message);
     const isUnconfirmed = /not confirmed/i.test(error.message);
     return NextResponse.json(
